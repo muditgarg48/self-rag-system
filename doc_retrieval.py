@@ -1,6 +1,6 @@
 import argparse, json
 from langchain_core.prompts import PromptTemplate
-from models_loader import get_chat_model
+from models_loader import ask_chat_model
 from doc_loader import get_db
 from langchain_loader import SECTIONS
 
@@ -65,6 +65,10 @@ Question: {question}
 MAX_LOOKUPS = 2
 SEARCH_K = 8
 
+# Seconds. Planning gets less: when it runs out, a plain search takes over
+PLAN_TIMEOUT = 10
+ANSWER_TIMEOUT = 30
+
 def get_sections(db):
     """Sections in the index that list_section can list, i.e. all but the resume"""
     return list(dict.fromkeys(doc.metadata["section"] for doc in db.docstore._dict.values() if "summary" in doc.metadata))
@@ -97,9 +101,9 @@ def plan_lookups(db, mode, query_text):
         question=query_text,
     )
     try:
-        raw = get_chat_model().generate_content(
-            prompt, generation_config={"response_mime_type": "application/json", "temperature": 0}
-        ).text
+        raw = ask_chat_model(
+            prompt, PLAN_TIMEOUT, generation_config={"response_mime_type": "application/json", "temperature": 0}
+        )
     except Exception as e:
         # Planning only improves the lookup; without it a plain search still answers
         print(f"Lookup planning failed, searching instead: {e}")
@@ -150,8 +154,7 @@ def provide_ans(mode, query_text):
     prompt = prompt_template.format(context=context_text, question=query_text)
     print(prompt)
 
-    model = get_chat_model()
-    response_text = model.generate_content(prompt).text
+    response_text = ask_chat_model(prompt, ANSWER_TIMEOUT)
 
     sources = decode_sources([source for _, source in results])
 

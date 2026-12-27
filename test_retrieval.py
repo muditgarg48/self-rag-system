@@ -3,7 +3,11 @@
     python test_retrieval.py --live   also asks Gemini to plan each question's lookups
 """
 import json, os, sys
+from unittest.mock import patch
 
+from google.api_core.exceptions import DeadlineExceeded, ResourceExhausted, RetryError
+
+import app
 import doc_loader
 from doc_retrieval import MAX_LOOKUPS, SOURCE_NAMES, get_sections, list_section, parse_lookups, plan_lookups, retrieve, search
 from env_loader import DATA_PATH
@@ -76,6 +80,15 @@ def check_parse_lookups(db):
     many = json.dumps({"lookups": [{"tool": "list_section", "section": "projects"}] * 5})
     assert len(parse_lookups(many, sections, "q")) == MAX_LOOKUPS
 
+def check_errors(db):
+    """Visitors get a friendly message, never the raw error"""
+    client = app.app.test_client()
+    for error, status in ((ResourceExhausted("raw"), 429), (DeadlineExceeded("raw"), 504), (RetryError("raw", None), 504), (ValueError("raw"), 503)):
+        with patch.object(app, "provide_ans", side_effect=error):
+            response = client.post("/query", data={"user_query": "q", "site_mode": "recruiter"})
+        message = response.get_json()["error"]
+        assert response.status_code == status and "try again in a minute" in message and "raw" not in message, (status, message)
+
 def check_live(db):
     for mode, question, expected in QUESTIONS:
         found = {text for text, _ in retrieve(db, plan_lookups(db, mode, question))}
@@ -87,7 +100,7 @@ def check_live(db):
 if __name__ == "__main__":
     doc_loader.init_faiss_index()
     db = doc_loader.get_db()
-    checks = [check_index, check_searches, check_parse_lookups] + ([check_live] if "--live" in sys.argv else [])
+    checks = [check_index, check_searches, check_parse_lookups, check_errors] + ([check_live] if "--live" in sys.argv else [])
     for check in checks:
         check(db)
         print(f"{check.__name__} passed")

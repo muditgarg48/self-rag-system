@@ -1,4 +1,6 @@
 import google.generativeai as genai
+from google.api_core.exceptions import ServiceUnavailable
+from google.api_core.retry import Retry, if_exception_type
 from langchain_core.embeddings import Embeddings
 from typing import List
 from fastembed import TextEmbedding
@@ -45,3 +47,9 @@ def get_chat_model():
         _chat_model = genai.GenerativeModel("gemini-2.5-flash")
         print("Chat model initialized and cached.")
     return _chat_model
+
+def ask_chat_model(prompt, timeout, **kwargs):
+    """The model's reply, or an error after about `timeout` seconds"""
+    # The SDK retries an unavailable service for 10 minutes, whatever the timeout, unless the retry is capped too
+    retry = Retry(predicate=if_exception_type(ServiceUnavailable), timeout=timeout)
+    return get_chat_model().generate_content(prompt, request_options={"timeout": timeout, "retry": retry}, **kwargs).text

@@ -1,5 +1,6 @@
 from flask import Flask, request, jsonify
 from flask_cors import CORS
+from google.api_core.exceptions import DeadlineExceeded, ResourceExhausted, RetryError, ServiceUnavailable
 import os
 from env_loader import DATA_PATH
 from doc_loader import download_files, init_faiss_index
@@ -31,9 +32,16 @@ def query_documents():
             "context": prompt_with_context, 
             "sources": sources
         })
+    # The website shows these after "Could not retrieve an answer because "
+    except ResourceExhausted as e:
+        print(e)
+        return jsonify({"error": "I'm getting a lot of questions right now. Please try again in a minute."}), 429
+    except (DeadlineExceeded, RetryError, ServiceUnavailable) as e:
+        print(e)
+        return jsonify({"error": "my thinking is taking too long right now. Please try again in a minute."}), 504
     except Exception as e:
         print(e)
-        return jsonify({"error": f"Error fetching the query response because {e}"}), 503
+        return jsonify({"error": "something went wrong on my side. Please try again in a minute."}), 503
 
 @app.route('/stay_alive', methods=['GET'])
 def stay_alive():
