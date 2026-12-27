@@ -5,7 +5,7 @@ import os, shutil, requests
 
 from env_loader import FAISS_PATH, FILES_FOR_DATABASE, DATA_PATH
 from models_loader import get_embedding_function
-from langchain_loader import get_pdf_loader, get_text_splitter, get_txt_loader, get_json_semantic_docs
+from langchain_loader import get_pdf_loader, get_section, get_text_splitter, get_txt_loader, get_json_semantic_docs
 
 # Global FAISS reference
 db = None
@@ -52,6 +52,8 @@ def split_documents(documents: list[Document]):
             chunks.append(doc)
         else:
             # PDFs/TXTs: split
+            doc.metadata["source"] = os.path.basename(doc.metadata["source"])
+            doc.metadata["section"] = get_section(doc.metadata["source"])["section"]
             chunks.extend(text_splitter.split_documents([doc]))
     print(f"📦 Split {len(documents)} documents into {len(chunks)} chunks.")
     return chunks
