@@ -79,9 +79,9 @@ def provide_ans(mode, query_text):
     if db is None:
         raise RuntimeError("FAISS database not initialized. Please ensure init_faiss_index() was called during startup.")
 
-    if mode is "freelance":
+    if mode == "freelance":
         PROMPT_TEMPLATE = FREELANCE_CLIENT_PROMPT_TEMPLATE
-    elif mode is "recruiter":
+    elif mode == "recruiter":
         PROMPT_TEMPLATE = RECRUITER_PROMPT_TEMPLATE
     else:
         print("Invalid mode. Mode must be 'freelance' or 'recruiter'. Fallback to recruiter")
@@ -105,40 +105,27 @@ def provide_ans(mode, query_text):
     print(formatted_response)
     return prompt, response_text, sources
 
+# Section headings as they appear on the portfolio website
+SOURCE_NAMES = {
+    "about_data.json": "About",
+    "certificates_data.json": "Certificates",
+    "Current Resume.pdf": "Resume",
+    "education_history.json": "Journey",
+    "experience_data.json": "Journey",
+    "facts_data.json": "About",
+    "projects_data.json": "Projects",
+    "skills.json": "Skill Graph",
+    "freelance_about_data.json": "About Me",
+    "freelance_process_data.json": "Process",
+    "freelance_projects_data.json": "Works",
+    "freelance_services_data.json": "Services",
+    "freelance_testimonials_data.json": "Testimonials",
+}
+
 def decode_sources(sources):
-    sources = list(set(sources))
-    new_sources = []
-    for source in sources:
-        _ = source.rfind('\\')
-        file_name = source[_+1:]
-        # print(file_name)
-        if file_name == "about_data.json":
-            new_sources.append("Recruiter Mode: About Section")
-        elif file_name == "certificates_data.json":
-            new_sources.append("Recruiter Mode: Certificate Section")
-        elif file_name == "Current Resume.pdf":
-            new_sources.append("Recruiter Mode: Resume on Welcome Section")
-        elif file_name == "education_history.json":
-            new_sources.append("Recruiter Mode: Journey Section")
-        elif file_name == "experience_data.json":
-            new_sources.append("Recruiter Mode: Journey Section")
-        elif file_name == "facts_data.json":
-            new_sources.append("Recruiter Mode: Did You Know Mini-section")
-        elif file_name == "projects_data.json":
-            new_sources.append("Recruiter Mode: Projects Section")
-        elif file_name == "skills.json":
-            new_sources.append("Recruiter Mode: Skillset Subsection")
-        elif file_name == "freelance_about_data.json":
-            new_sources.append("Freelance Mode: About Section")
-        elif file_name == "freelance_process_data.json":
-            new_sources.append("Freelance Mode: Process Section")
-        elif file_name == "freelance_projects_data.json":
-            new_sources.append("Freelance Mode: Works Section")
-        elif file_name == "freelance_services_data.json":
-            new_sources.append("Freelance Mode: Services subsection")
-        elif file_name == "freelance_testimonials_data.json":
-            new_sources.append("Freelance Mode: Testimonials Section")
-    return new_sources
+    file_names = [source[source.rfind('\\')+1:] for source in sources]
+    # Several files share a section, and the frontend uses the names as React keys: keep each once
+    return list(dict.fromkeys(SOURCE_NAMES[name] for name in file_names if name in SOURCE_NAMES))
 
 def main():
     parser = argparse.ArgumentParser()
